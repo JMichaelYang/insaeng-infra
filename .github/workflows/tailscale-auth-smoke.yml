@@ -40,12 +40,26 @@ jobs:
           echo 'data "tailscale_devices" "all" {}' > "$dir/main.tf"
           terraform -chdir="$dir" init -input=false -lockfile=readonly > /dev/null
           log="$RUNNER_TEMP/plan.log"
-          if scripts/tf.sh tailscale-smoke plan -input=false -lock=false -no-color > "$log" 2>&1; then
+          plan() {
+            scripts/tf.sh tailscale-smoke plan -input=false -lock=false -no-color > "$log" 2>&1
+          }
+          if plan && grep -q '^data.tailscale_devices.all: Read complete' "$log"; then
             echo "tailscale-smoke: ok, the provider read devices with the plan identity"
           else
-            grep -A20 '^Error' "$log" || tail -n 20 "$log"
+            grep -A20 'Error' "$log" || tail -n 20 "$log"
             exit 1
           fi
+          if TS_ROLE='' plan; then
+            echo "tailscale-smoke: plan without TS_ROLE was accepted"
+            exit 1
+          fi
+          echo "tailscale-smoke: ok, plan without TS_ROLE fails: $(grep -m1 -o 'tailscale provider credentials are empty' "$log" || echo unexpected error)"
+          if TS_PLAN_CLIENT_ID=wrong-client-id plan; then
+            echo "tailscale-smoke: plan with a wrong client ID was accepted"
+            exit 1
+          fi
+          echo "tailscale-smoke: ok, plan with a wrong client ID fails:"
+          grep -m3 -E 'Error|status|[0-9]{3}' "$log" | cut -c1-200
           if TS_ROLE=bogus scripts/tf.sh tailscale-smoke plan > /dev/null 2>&1; then
             echo "tailscale-smoke: TS_ROLE=bogus was accepted"
             exit 1
