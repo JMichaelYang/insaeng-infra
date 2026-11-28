@@ -1,0 +1,38 @@
+name: oci-auth-smoke
+
+on:
+  pull_request:
+    paths:
+      - .github/actions/oci-auth/**
+      - .github/workflows/oci-auth-smoke.yml
+
+permissions: {}
+
+jobs:
+  smoke:
+    name: oci-auth-smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/oci-auth # zizmor: ignore[self-repository]
+        with:
+          domain-url: ${{ vars.OCI_DOMAIN_URL }}
+          client: ${{ secrets.OCI_OIDC_CLIENT }}
+          region: ${{ vars.OCI_REGION }}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: pip install oci-cli==3.97.1
+      - name: Get the Object Storage namespace
+        shell: bash
+        run: |
+          set -euo pipefail
+          namespace="$(oci --auth resource_principal os ns get --query data --raw-output)"
+          echo "namespace: $namespace"
+          test "$namespace" = idtgqkgvlsp8
