@@ -77,6 +77,15 @@ jobs:
         with:
           terraform_version: ${{ steps.tf-version.outputs.version }}
           terraform_wrapper: false
+      - name: Install the OCI CLI
+        shell: bash
+        env:
+          OCI_CLI_VERSION: 3.96.0
+          PIP_NO_CACHE_DIR: "1"
+        run: |
+          set -euo pipefail
+          pipx install "oci-cli==${OCI_CLI_VERSION}"
+          oci --version
       - name: Start the summary
         shell: bash
         run: |
