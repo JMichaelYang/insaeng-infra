@@ -1,0 +1,53 @@
+name: tailscale-auth-smoke
+
+on:
+  pull_request:
+    paths:
+      - scripts/tf.sh
+      - .github/workflows/tailscale-auth-smoke.yml
+
+permissions: {}
+
+jobs:
+  smoke:
+    name: tailscale-auth-smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      TS_ROLE: plan
+      TS_PLAN_CLIENT_ID: ${{ vars.TS_PLAN_CLIENT_ID }}
+      TS_PLAN_AUDIENCE: ${{ vars.TS_PLAN_AUDIENCE }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: tf-version
+        run: echo "version=$(cat .terraform-version)" >> "$GITHUB_OUTPUT"
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ steps.tf-version.outputs.version }}
+          terraform_wrapper: false
+      - name: Read devices through tf.sh with the plan identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          dir=stacks/tailscale-smoke
+          mkdir "$dir"
+          cp stacks/foundation/tailscale/{providers.tf,versions.tf,.terraform.lock.hcl} "$dir/"
+          echo 'data "tailscale_devices" "all" {}' > "$dir/main.tf"
+          terraform -chdir="$dir" init -input=false -lockfile=readonly > /dev/null
+          log="$RUNNER_TEMP/plan.log"
+          if scripts/tf.sh tailscale-smoke plan -input=false -lock=false -no-color > "$log" 2>&1; then
+            echo "tailscale-smoke: ok, the provider read devices with the plan identity"
+          else
+            grep -A20 '^Error' "$log" || tail -n 20 "$log"
+            exit 1
+          fi
+          if TS_ROLE=bogus scripts/tf.sh tailscale-smoke plan > /dev/null 2>&1; then
+            echo "tailscale-smoke: TS_ROLE=bogus was accepted"
+            exit 1
+          fi
+          echo "tailscale-smoke: ok, TS_ROLE=bogus is rejected"
