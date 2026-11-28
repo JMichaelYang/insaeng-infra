@@ -1,0 +1,5 @@
+# oci-node
+
+- Owns: one Ubuntu A1 instance, its attachment to a data volume, and a stop of the instance before it is destroyed. Its boot config comes from [`modules/node-bootstrap`](../node-bootstrap).
+- Called by [`stacks/nodes`](../../stacks/nodes), once per node.
+- Inputs: `name`, `size`, `ts_auth_key`, `ts_auth_key_invalid`, `compartment_id`, `subnet_id`, `volume_id`, `generation`, `freeform_tags`. Outputs: `hostname`, `id`.
