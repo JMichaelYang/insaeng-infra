@@ -1,0 +1,157 @@
+name: apply
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: apply
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    name: plan-for-apply
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      changed: ${{ steps.plan.outputs.changed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: tf-version
+        run: echo "version=$(cat .terraform-version)" >> "$GITHUB_OUTPUT"
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ steps.tf-version.outputs.version }}
+          terraform_wrapper: false
+      - uses: ./.github/actions/oci-auth # zizmor: ignore[self-repository]
+        with:
+          domain-url: ${{ vars.OCI_DOMAIN_URL }}
+          client: ${{ secrets.OCI_OIDC_CLIENT }}
+          region: ${{ vars.OCI_REGION }}
+      - name: Plan stacks
+        id: plan
+        shell: bash
+        env:
+          TS_ROLE: plan
+          TS_PLAN_CLIENT_ID: ${{ vars.TS_PLAN_CLIENT_ID }}
+          TS_PLAN_AUDIENCE: ${{ vars.TS_PLAN_AUDIENCE }}
+          PLAN_REPORT: ${{ runner.temp }}/plan-report.md
+        run: |
+          set -euo pipefail
+          status=0
+          scripts/plan-stacks.sh "$PLAN_REPORT" network tailnet nodes || status=$?
+          if [[ -f "$PLAN_REPORT" ]]; then
+            cat "$PLAN_REPORT" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "$status"
+
+  apply:
+    name: apply
+    needs: plan
+    if: needs.plan.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      TS_ROLE: apply
+      TS_APPLY_CLIENT_ID: ${{ vars.TS_APPLY_CLIENT_ID }}
+      TS_APPLY_AUDIENCE: ${{ vars.TS_APPLY_AUDIENCE }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: tf-version
+        run: echo "version=$(cat .terraform-version)" >> "$GITHUB_OUTPUT"
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ steps.tf-version.outputs.version }}
+          terraform_wrapper: false
+      - name: Start the summary
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            echo "## Terraform apply"
+            echo
+            echo "Commit \`${GITHUB_SHA:0:12}\`"
+            echo
+            echo "| Stack | Result |"
+            echo "| --- | --- |"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: ./.github/actions/oci-auth # zizmor: ignore[self-repository]
+        with:
+          domain-url: ${{ vars.OCI_DOMAIN_URL }}
+          client: ${{ secrets.OCI_OIDC_CLIENT }}
+          region: ${{ vars.OCI_REGION }}
+      - name: Apply network
+        shell: bash
+        env:
+          STACK: network
+        run: &apply-stack |
+          set -euo pipefail
+          plan_file="stacks/$STACK/tfplan"
+          result="Failed during init"
+          finish() {
+            rm -f "$plan_file"
+            echo "| \`$STACK\` | $result |" >> "$GITHUB_STEP_SUMMARY"
+          }
+          trap finish EXIT
+
+          echo "::group::init $STACK"
+          scripts/tf.sh "$STACK" init -input=false -no-color
+          echo "::endgroup::"
+
+          result="Failed during plan"
+          echo "::group::plan $STACK"
+          rc=0
+          scripts/tf.sh "$STACK" plan -input=false -no-color -detailed-exitcode -out=tfplan || rc=$?
+          echo "::endgroup::"
+
+          case $rc in
+            0)
+              result="No changes"
+              ;;
+            2)
+              result="Failed during apply"
+              echo "::group::apply $STACK"
+              scripts/tf.sh "$STACK" apply -input=false -no-color tfplan
+              echo "::endgroup::"
+              result="Applied"
+              ;;
+            *)
+              result="Plan failed (exit $rc)"
+              echo "::error::terraform plan failed for $STACK (exit $rc)"
+              exit "$rc"
+              ;;
+          esac
+      - uses: ./.github/actions/oci-auth # zizmor: ignore[self-repository]
+        with:
+          domain-url: ${{ vars.OCI_DOMAIN_URL }}
+          client: ${{ secrets.OCI_OIDC_CLIENT }}
+          region: ${{ vars.OCI_REGION }}
+      - name: Apply tailnet
+        shell: bash
+        env:
+          STACK: tailnet
+        run: *apply-stack
+      - uses: ./.github/actions/oci-auth # zizmor: ignore[self-repository]
+        with:
+          domain-url: ${{ vars.OCI_DOMAIN_URL }}
+          client: ${{ secrets.OCI_OIDC_CLIENT }}
+          region: ${{ vars.OCI_REGION }}
+      - name: Apply nodes
+        shell: bash
+        env:
+          STACK: nodes
+        run: *apply-stack
