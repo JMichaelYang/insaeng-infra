@@ -77,7 +77,7 @@ variable "nodes" {
       ocpus      = 4
       memory_gb  = 24
       volume     = "ash1-data"
-      generation = 4
+      generation = 5
     }
   }
 

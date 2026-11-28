@@ -29,12 +29,13 @@ resource "terraform_data" "generation" {
 }
 
 resource "oci_core_instance" "this" {
-  compartment_id       = var.compartment_id
-  availability_domain  = data.oci_core_volume.data.availability_domain
-  display_name         = var.name
-  shape                = local.shape
-  preserve_boot_volume = false
-  freeform_tags        = var.freeform_tags
+  compartment_id                      = var.compartment_id
+  availability_domain                 = data.oci_core_volume.data.availability_domain
+  display_name                        = var.name
+  shape                               = local.shape
+  preserve_boot_volume                = false
+  is_pv_encryption_in_transit_enabled = true
+  freeform_tags                       = var.freeform_tags
 
   shape_config {
     ocpus         = var.size.ocpus
@@ -51,15 +52,6 @@ resource "oci_core_instance" "this" {
   create_vnic_details {
     subnet_id        = var.subnet_id
     assign_public_ip = true
-  }
-
-  launch_options {
-    boot_volume_type                    = "PARAVIRTUALIZED"
-    firmware                            = "UEFI_64"
-    network_type                        = "PARAVIRTUALIZED"
-    remote_data_volume_type             = "PARAVIRTUALIZED"
-    is_consistent_volume_naming_enabled = true
-    is_pv_encryption_in_transit_enabled = true
   }
 
   instance_options {
