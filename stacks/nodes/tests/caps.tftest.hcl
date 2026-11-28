@@ -8,11 +8,38 @@ mock_provider "oci" {
       ]
     }
   }
+
+  mock_data "oci_core_images" {
+    defaults = {
+      images = [
+        { id = "ocid1.image.oc1..test" },
+      ]
+    }
+  }
+
+  mock_data "oci_core_volume" {
+    defaults = {
+      availability_domain = "AD-1"
+    }
+  }
+}
+
+mock_provider "tailscale" {}
+
+override_data {
+  target = data.terraform_remote_state.network
+  values = {
+    outputs = {
+      subnet_id = "ocid1.subnet.oc1..test"
+      vcn_id    = "ocid1.vcn.oc1..test"
+    }
+  }
 }
 
 variables {
-  region         = "us-ashburn-1"
-  compartment_id = "ocid1.compartment.oc1..test"
+  region          = "us-ashburn-1"
+  compartment_id  = "ocid1.compartment.oc1..test"
+  state_namespace = "test"
 }
 
 run "within_caps" {
@@ -49,6 +76,40 @@ run "default_volumes" {
   assert {
     condition     = oci_core_volume.data["ash1-data"].size_in_gbs == "50"
     error_message = "The default ash1-data should be 50 GB."
+  }
+}
+
+run "default_nodes" {
+  command = plan
+
+  assert {
+    condition     = keys(module.node) == ["ash1"] && keys(tailscale_tailnet_key.node) == ["ash1"]
+    error_message = "The default nodes map should plan only ash1 and its key."
+  }
+
+  assert {
+    condition     = var.nodes.ash1.ocpus == 4 && var.nodes.ash1.memory_gb == 24 && var.nodes.ash1.volume == "ash1-data"
+    error_message = "The default ash1 should be 4 OCPUs and 24 GB on ash1-data."
+  }
+
+  assert {
+    condition     = 100 * length(var.nodes) + sum([for v in values(var.volumes) : v.size_gb]) == 150
+    error_message = "The defaults should total 150 GB: one 100 GB boot volume and the 50 GB ash1-data."
+  }
+
+  assert {
+    condition     = tailscale_tailnet_key.node["ash1"].reusable == false && tailscale_tailnet_key.node["ash1"].preauthorized == true && tailscale_tailnet_key.node["ash1"].ephemeral == false
+    error_message = "The ash1 key should be single-use, preauthorized and not ephemeral."
+  }
+
+  assert {
+    condition     = tailscale_tailnet_key.node["ash1"].expiry == 3600 && tailscale_tailnet_key.node["ash1"].recreate_if_invalid == "never" && tailscale_tailnet_key.node["ash1"].tags == toset(["tag:server"])
+    error_message = "The ash1 key should expire in an hour, never be recreated when invalid and carry tag:server."
+  }
+
+  assert {
+    condition     = tailscale_tailnet_key.node["ash1"].description == "ash1 generation 1"
+    error_message = "The ash1 key description should name the node and its generation."
   }
 }
 

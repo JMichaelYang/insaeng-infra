@@ -8,6 +8,11 @@ variable "compartment_id" {
   type        = string
 }
 
+variable "state_namespace" {
+  description = "Object Storage namespace that holds the Terraform state buckets."
+  type        = string
+}
+
 variable "oci_auth" {
   description = "OCI provider auth method, SecurityToken locally or ResourcePrincipal in GitHub Actions."
   type        = string
@@ -67,7 +72,14 @@ variable "nodes" {
     volume     = string
     generation = number
   }))
-  default = {}
+  default = {
+    ash1 = {
+      ocpus      = 4
+      memory_gb  = 24
+      volume     = "ash1-data"
+      generation = 1
+    }
+  }
 
   validation {
     condition     = sum(concat([0], [for n in values(var.nodes) : n.ocpus])) <= 4
