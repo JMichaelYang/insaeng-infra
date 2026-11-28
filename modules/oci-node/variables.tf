@@ -26,6 +26,16 @@ variable "size" {
   }
 }
 
+variable "boot_volume_gb" {
+  description = "Boot volume size in GB. Shrinking it only takes effect when the instance is replaced."
+  type        = number
+
+  validation {
+    condition     = var.boot_volume_gb >= 50 && floor(var.boot_volume_gb) == var.boot_volume_gb
+    error_message = "boot_volume_gb must be a whole number of at least 50, OCI's minimum boot volume size."
+  }
+}
+
 variable "ts_auth_key" {
   description = "One-time Tailscale auth key passed to node-bootstrap."
   type        = string
