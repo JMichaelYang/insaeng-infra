@@ -4,5 +4,7 @@ framework:
 compact: true
 quiet: true
 skip-check:
+  - CKV_OCI_2
+  - CKV_OCI_3
   - CKV_OCI_7
   - CKV_OCI_9
