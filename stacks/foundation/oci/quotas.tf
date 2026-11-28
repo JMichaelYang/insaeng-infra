@@ -4,8 +4,10 @@ locals {
   free_tier_quota_statements = [
     "zero compute-core quotas ${local.quota_scope}",
     "set compute-core quota standard-a1-core-count to 4 ${local.quota_scope}",
+    "set compute-core quota standard-a1-core-regional-count to 4 ${local.quota_scope}",
     "zero compute-memory quotas ${local.quota_scope}",
     "set compute-memory quota standard-a1-memory-count to 24 ${local.quota_scope}",
+    "set compute-memory quota standard-a1-memory-regional-count to 24 ${local.quota_scope}",
     "set block-storage quota total-storage-gb to 200 ${local.quota_scope}",
     "zero load-balancer quotas ${local.quota_scope}",
   ]
