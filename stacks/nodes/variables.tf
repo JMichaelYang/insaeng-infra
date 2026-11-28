@@ -38,7 +38,7 @@ variable "volumes" {
   }))
   default = {
     "ash1-data" = {
-      size_gb = 50
+      size_gb = 150
       ad      = 1
     }
   }

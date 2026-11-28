@@ -74,8 +74,8 @@ run "default_volumes" {
   }
 
   assert {
-    condition     = oci_core_volume.data["ash1-data"].size_in_gbs == "50"
-    error_message = "The default ash1-data should be 50 GB."
+    condition     = oci_core_volume.data["ash1-data"].size_in_gbs == "150"
+    error_message = "The default ash1-data should be 150 GB."
   }
 }
 
@@ -93,8 +93,8 @@ run "default_nodes" {
   }
 
   assert {
-    condition     = sum([for n in values(var.nodes) : n.boot_gb]) + sum([for v in values(var.volumes) : v.size_gb]) == 100
-    error_message = "The defaults should total 100 GB: one 50 GB boot volume and the 50 GB ash1-data."
+    condition     = sum([for n in values(var.nodes) : n.boot_gb]) + sum([for v in values(var.volumes) : v.size_gb]) == 200
+    error_message = "The defaults should total 200 GB: one 50 GB boot volume and the 150 GB ash1-data."
   }
 
   assert {
