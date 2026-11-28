@@ -47,16 +47,16 @@ run "within_caps" {
 
   variables {
     nodes = {
-      ash1 = { ocpus = 4, memory_gb = 24, volume = "ash1-data", generation = 1 }
+      ash1 = { ocpus = 4, memory_gb = 24, boot_gb = 50, volume = "ash1-data", generation = 1 }
     }
     volumes = {
-      "ash1-data" = { size_gb = 100, ad = 1 }
+      "ash1-data" = { size_gb = 150, ad = 1 }
     }
   }
 
   assert {
-    condition     = oci_core_volume.data["ash1-data"].size_in_gbs == "100" && oci_core_volume.data["ash1-data"].vpus_per_gb == "10"
-    error_message = "ash1-data should plan at 100 GB and 10 VPUs/GB."
+    condition     = oci_core_volume.data["ash1-data"].size_in_gbs == "150" && oci_core_volume.data["ash1-data"].vpus_per_gb == "10"
+    error_message = "ash1-data should plan at 150 GB and 10 VPUs/GB, filling the 200 GB cap with a 50 GB boot volume."
   }
 
   assert {
@@ -88,13 +88,13 @@ run "default_nodes" {
   }
 
   assert {
-    condition     = var.nodes.ash1.ocpus == 4 && var.nodes.ash1.memory_gb == 24 && var.nodes.ash1.volume == "ash1-data"
-    error_message = "The default ash1 should be 4 OCPUs and 24 GB on ash1-data."
+    condition     = var.nodes.ash1.ocpus == 4 && var.nodes.ash1.memory_gb == 24 && var.nodes.ash1.boot_gb == 50 && var.nodes.ash1.volume == "ash1-data"
+    error_message = "The default ash1 should be 4 OCPUs and 24 GB with a 50 GB boot volume on ash1-data."
   }
 
   assert {
-    condition     = 100 * length(var.nodes) + sum([for v in values(var.volumes) : v.size_gb]) == 150
-    error_message = "The defaults should total 150 GB: one 100 GB boot volume and the 50 GB ash1-data."
+    condition     = sum([for n in values(var.nodes) : n.boot_gb]) + sum([for v in values(var.volumes) : v.size_gb]) == 100
+    error_message = "The defaults should total 100 GB: one 50 GB boot volume and the 50 GB ash1-data."
   }
 
   assert {
@@ -108,7 +108,7 @@ run "default_nodes" {
   }
 
   assert {
-    condition     = tailscale_tailnet_key.node["ash1"].description == "ash1 generation 6"
+    condition     = tailscale_tailnet_key.node["ash1"].description == "ash1 generation 7"
     error_message = "The ash1 key description should name the node and its generation."
   }
 }
@@ -118,7 +118,7 @@ run "too_many_ocpus" {
 
   variables {
     nodes = {
-      ash1 = { ocpus = 5, memory_gb = 24, volume = "ash1-data", generation = 1 }
+      ash1 = { ocpus = 5, memory_gb = 24, boot_gb = 50, volume = "ash1-data", generation = 1 }
     }
   }
 
@@ -130,7 +130,7 @@ run "too_much_memory" {
 
   variables {
     nodes = {
-      ash1 = { ocpus = 4, memory_gb = 25, volume = "ash1-data", generation = 1 }
+      ash1 = { ocpus = 4, memory_gb = 25, boot_gb = 50, volume = "ash1-data", generation = 1 }
     }
   }
 
@@ -142,14 +142,38 @@ run "too_much_storage" {
 
   variables {
     nodes = {
-      ash1 = { ocpus = 4, memory_gb = 24, volume = "ash1-data", generation = 1 }
+      ash1 = { ocpus = 4, memory_gb = 24, boot_gb = 50, volume = "ash1-data", generation = 1 }
     }
     volumes = {
-      "ash1-data" = { size_gb = 101, ad = 1 }
+      "ash1-data" = { size_gb = 151, ad = 1 }
     }
   }
 
   expect_failures = [var.volumes]
+}
+
+run "boot_counts_toward_storage" {
+  command = plan
+
+  variables {
+    nodes = {
+      ash1 = { ocpus = 4, memory_gb = 24, boot_gb = 151, volume = "ash1-data", generation = 1 }
+    }
+  }
+
+  expect_failures = [var.volumes]
+}
+
+run "boot_below_minimum" {
+  command = plan
+
+  variables {
+    nodes = {
+      ash1 = { ocpus = 4, memory_gb = 24, boot_gb = 49, volume = "ash1-data", generation = 1 }
+    }
+  }
+
+  expect_failures = [var.nodes]
 }
 
 run "too_much_storage_without_nodes" {
@@ -170,7 +194,7 @@ run "missing_volume_key" {
 
   variables {
     nodes = {
-      ash1 = { ocpus = 4, memory_gb = 24, volume = "ash9-data", generation = 1 }
+      ash1 = { ocpus = 4, memory_gb = 24, boot_gb = 50, volume = "ash9-data", generation = 1 }
     }
   }
 
