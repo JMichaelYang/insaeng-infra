@@ -120,6 +120,36 @@ write_files:
       [Install]
       WantedBy=data.mount
 
+  - path: /usr/local/sbin/resize-data-disk
+    owner: root:root
+    permissions: "0755"
+    content: |
+      #!/bin/bash
+      set -u
+      source=$(findmnt -n -o SOURCE --mountpoint /data || true)
+      if [ -z "$source" ]; then
+        echo "/data is not mounted; nothing to resize"
+        exit 0
+      fi
+      resize2fs "$source"
+
+  - path: /etc/systemd/system/data-resize.service
+    owner: root:root
+    permissions: "0644"
+    content: |
+      [Unit]
+      Description=Resize the data filesystem to fill its volume
+      Requires=data.mount
+      After=data.mount
+
+      [Service]
+      Type=oneshot
+      RemainAfterExit=yes
+      ExecStart=/usr/local/sbin/resize-data-disk
+
+      [Install]
+      WantedBy=data.mount
+
   - path: /etc/tailscale/authkey
     owner: root:root
     permissions: "0600"
@@ -168,5 +198,5 @@ mounts:
 
 runcmd:
   - [systemctl, daemon-reload]
-  - [systemctl, enable, data-disk.service, tailscale-join.service]
-  - [systemctl, start, --no-block, data.mount, tailscale-join.service]
+  - [systemctl, enable, data-disk.service, data-resize.service, tailscale-join.service]
+  - [systemctl, start, --no-block, data.mount, data-resize.service, tailscale-join.service]

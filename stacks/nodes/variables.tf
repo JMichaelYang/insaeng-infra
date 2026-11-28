@@ -54,8 +54,8 @@ variable "volumes" {
   }
 
   validation {
-    condition     = 100 * length(var.nodes) + sum(concat([0], [for v in values(var.volumes) : v.size_gb])) <= 200
-    error_message = "Total storage is ${100 * length(var.nodes) + sum(concat([0], [for v in values(var.volumes) : v.size_gb]))} GB (${length(var.nodes)} x 100 GB boot volumes +${sum(concat([0], [for v in values(var.volumes) : v.size_gb]))} GB of volumes), over the 200 GB free-tier cap."
+    condition     = sum(concat([0], [for n in values(var.nodes) : n.boot_gb])) + sum(concat([0], [for v in values(var.volumes) : v.size_gb])) <= 200
+    error_message = "Total storage is ${sum(concat([0], [for n in values(var.nodes) : n.boot_gb])) + sum(concat([0], [for v in values(var.volumes) : v.size_gb]))} GB (${sum(concat([0], [for n in values(var.nodes) : n.boot_gb]))} GB of boot volumes across ${length(var.nodes)} nodes + ${sum(concat([0], [for v in values(var.volumes) : v.size_gb]))} GB of volumes), over the 200 GB free-tier cap."
   }
 
   validation {
@@ -65,10 +65,11 @@ variable "volumes" {
 }
 
 variable "nodes" {
-  description = "A1 nodes keyed by name, each with its OCPUs, memory in GB, the key of its data volume and a generation counter."
+  description = "A1 nodes keyed by name, each with its OCPUs, memory in GB, boot volume size in GB, the key of its data volume and a generation counter."
   type = map(object({
     ocpus      = number
     memory_gb  = number
+    boot_gb    = number
     volume     = string
     generation = number
   }))
@@ -76,8 +77,9 @@ variable "nodes" {
     ash1 = {
       ocpus      = 4
       memory_gb  = 24
+      boot_gb    = 50
       volume     = "ash1-data"
-      generation = 6
+      generation = 7
     }
   }
 
@@ -89,5 +91,10 @@ variable "nodes" {
   validation {
     condition     = sum(concat([0], [for n in values(var.nodes) : n.memory_gb])) <= 24
     error_message = "Total memory_gb across nodes is ${sum(concat([0], [for n in values(var.nodes) : n.memory_gb]))}, over the 24 GB free-tier cap."
+  }
+
+  validation {
+    condition     = alltrue([for n in values(var.nodes) : n.boot_gb >= 50 && floor(n.boot_gb) == n.boot_gb])
+    error_message = "Every node's boot_gb must be a whole number of at least 50, OCI's minimum boot volume size, got ${jsonencode({ for k, n in var.nodes : k => n.boot_gb })}."
   }
 }
