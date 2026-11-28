@@ -1,0 +1,70 @@
+name: plan
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: plan-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    name: plan
+    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+      pull-requests: write
+    env:
+      PLAN_MARKER: "<!-- insaeng-plan -->"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: tf-version
+        run: echo "version=$(cat .terraform-version)" >> "$GITHUB_OUTPUT"
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ steps.tf-version.outputs.version }}
+          terraform_wrapper: false
+      - uses: ./.github/actions/oci-auth # zizmor: ignore[self-repository]
+        with:
+          domain-url: ${{ vars.OCI_DOMAIN_URL }}
+          client: ${{ secrets.OCI_OIDC_CLIENT }}
+          region: ${{ vars.OCI_REGION }}
+      - name: Plan stacks
+        id: plan
+        shell: bash
+        env:
+          TS_ROLE: plan
+          TS_PLAN_CLIENT_ID: ${{ vars.TS_PLAN_CLIENT_ID }}
+          TS_PLAN_AUDIENCE: ${{ vars.TS_PLAN_AUDIENCE }}
+          PLAN_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+          PLAN_REPORT: ${{ runner.temp }}/plan-report.md
+        run: |
+          set -euo pipefail
+          status=0
+          scripts/plan-stacks.sh "$PLAN_REPORT" network tailnet nodes || status=$?
+          if [[ -f "$PLAN_REPORT" ]]; then
+            cat "$PLAN_REPORT" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "$status"
+      - name: Update the PR comment
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && steps.plan.outcome != 'skipped' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PLAN_REPORT: ${{ runner.temp }}/plan-report.md
+        run: |
+          set -euo pipefail
+          if [[ ! -f "$PLAN_REPORT" ]]; then
+            echo "::warning::No plan report to post"
+            exit 0
+          fi
+          scripts/pr-comment.sh "$PR_NUMBER" "$PLAN_MARKER" "$PLAN_REPORT"
