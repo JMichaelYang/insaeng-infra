@@ -6,5 +6,9 @@ terraform {
       source  = "oracle/oci"
       version = "~> 9.0"
     }
+    tailscale = {
+      source  = "tailscale/tailscale"
+      version = "~> 0.30"
+    }
   }
 }
