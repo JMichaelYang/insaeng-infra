@@ -3,6 +3,8 @@ name: plan
 on:
   pull_request:
   workflow_dispatch:
+  schedule:
+    - cron: '17 6 * * 1'
 
 permissions: {}
 
@@ -13,7 +15,7 @@ concurrency:
 jobs:
   plan:
     name: plan
-    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]')
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -54,6 +56,16 @@ jobs:
             cat "$PLAN_REPORT" >> "$GITHUB_STEP_SUMMARY"
           fi
           exit "$status"
+      - name: Fail on drift
+        if: ${{ github.event_name == 'schedule' && steps.plan.outputs.changed == 'true' }}
+        shell: bash
+        env:
+          PLAN_REPORT: ${{ runner.temp }}/plan-report.md
+        run: |
+          set -euo pipefail
+          stacks=$(awk -F ' *[|] *' '$3 == "Changes" { print $2 }' "$PLAN_REPORT" | tr -d '\140' | paste -sd ' ' -)
+          echo "::error::Drift detected in: $stacks"
+          exit 1
       - name: Update the PR comment
         if: ${{ !cancelled() && github.event_name == 'pull_request' && steps.plan.outcome != 'skipped' }}
         shell: bash
