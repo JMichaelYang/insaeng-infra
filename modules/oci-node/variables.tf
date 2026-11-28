@@ -32,6 +32,12 @@ variable "ts_auth_key" {
   sensitive   = true
 }
 
+variable "ts_auth_key_invalid" {
+  description = "Whether ts_auth_key is already used, expired or revoked. A plan that would launch the instance with an invalid key fails; an instance that already exists is never checked."
+  type        = bool
+  nullable    = false
+}
+
 variable "compartment_id" {
   description = "OCID of the compartment for the instance and the image lookup."
   type        = string
