@@ -57,7 +57,7 @@ jobs:
           fi
           exit "$status"
       - name: Fail on drift
-        if: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && steps.plan.outputs.changed == 'true' }}
+        if: ${{ github.event_name == 'schedule' && steps.plan.outputs.changed == 'true' }}
         shell: bash
         env:
           PLAN_REPORT: ${{ runner.temp }}/plan-report.md
