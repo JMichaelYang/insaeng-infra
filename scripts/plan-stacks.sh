@@ -140,4 +140,15 @@ commit=${PLAN_COMMIT:-${GITHUB_SHA:-}}
 } > "$report"
 
 rm -rf "$work"
+
+if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
+  changed=false
+  for stack in "${stacks[@]}"; do
+    if [[ ${status[$stack]} == changes ]]; then
+      changed=true
+    fi
+  done
+  echo "changed=$changed" >> "$GITHUB_OUTPUT"
+fi
+
 exit "$failed"
