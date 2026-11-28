@@ -1,0 +1,101 @@
+name: oci-auth
+description: Exchange the job's GitHub OIDC token for a short-lived OCI resource principal session.
+
+inputs:
+  domain-url:
+    description: OCI identity domain URL without a port, usually vars.OCI_DOMAIN_URL.
+    required: true
+  client:
+    description: Confidential app credentials as client_id:client_secret, usually secrets.OCI_OIDC_CLIENT.
+    required: true
+  region:
+    description: OCI region for the session, usually vars.OCI_REGION.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Exchange GitHub OIDC token for an OCI session
+      shell: bash
+      env:
+        DOMAIN_URL: ${{ inputs.domain-url }}
+        CLIENT: ${{ inputs.client }}
+        REGION: ${{ inputs.region }}
+      run: |
+        set +x
+        set -euo pipefail
+        umask 077
+
+        if [[ -z "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" || -z "${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-}" ]]; then
+          echo "::error::oci-auth needs the job permission id-token: write"
+          exit 1
+        fi
+        if [[ -z "$DOMAIN_URL" || -z "$CLIENT" ]]; then
+          echo "::error::oci-auth needs the domain-url and client inputs"
+          exit 1
+        fi
+        if [[ ! "$REGION" =~ ^[a-z0-9-]+$ ]]; then
+          echo "::error::oci-auth needs a region input such as us-ashburn-1"
+          exit 1
+        fi
+
+        dir="$(mktemp -d "$RUNNER_TEMP/oci-auth.XXXXXX")"
+        key="$dir/private.pem"
+        rpst="$dir/rpst"
+        response="$dir/response.json"
+
+        openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$key" 2>/dev/null
+        chmod 600 "$key"
+        public_key="$(openssl pkey -in "$key" -pubout -outform DER | base64 | tr -d '\n')"
+
+        jwt="$(printf 'header = "Authorization: bearer %s"\n' "$ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+          | curl -fsS -K - "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=https%3A%2F%2Fcloud.oracle.com" \
+          | jq -r '.value // empty')"
+        if [[ -z "$jwt" ]]; then
+          echo "::error::GitHub returned no OIDC token"
+          exit 1
+        fi
+        echo "::add-mask::$jwt"
+
+        basic="$(printf '%s' "$CLIENT" | base64 | tr -d '\n')"
+        echo "::add-mask::$basic"
+
+        code=0
+        http_code="$(
+          {
+            printf 'header = "Authorization: Basic %s"\n' "$basic"
+            printf 'data-urlencode = "subject_token=%s"\n' "$jwt"
+            printf 'data-urlencode = "public_key=%s"\n' "$public_key"
+          } | curl --fail-with-body -sS -K - \
+            -o "$response" -w '%{http_code}' \
+            --data-urlencode "grant_type=urn:ietf:params:oauth:grant-type:token-exchange" \
+            --data-urlencode "requested_token_type=urn:oci:token-type:oci-rpst" \
+            --data-urlencode "subject_token_type=jwt" \
+            --data-urlencode "res_type=insaeng-infra-ci" \
+            --data-urlencode "rpst_exp=60" \
+            "${DOMAIN_URL%/}/oauth2/v1/token"
+        )" || code=$?
+        unset jwt basic
+
+        token="$(jq -r '.token // empty' "$response" 2>/dev/null || true)"
+        if [[ -n "$token" ]]; then
+          echo "::add-mask::$token"
+        fi
+        if [[ "$code" -ne 0 || -z "$token" ]]; then
+          detail="$(jq -r '[.error, .error_description] | map(select(. != null)) | join(": ")' "$response" 2>/dev/null || true)"
+          rm -f "$response"
+          echo "::error::OCI token exchange failed with HTTP ${http_code:-none} (curl exit $code): ${detail:-no error in response}"
+          exit 1
+        fi
+        rm -f "$response"
+
+        printf '%s' "$token" > "$rpst"
+        chmod 600 "$rpst"
+        unset token
+
+        {
+          echo "OCI_RESOURCE_PRINCIPAL_VERSION=2.2"
+          echo "OCI_RESOURCE_PRINCIPAL_RPST=$rpst"
+          echo "OCI_RESOURCE_PRINCIPAL_PRIVATE_PEM=$key"
+          echo "OCI_RESOURCE_PRINCIPAL_REGION=$REGION"
+        } >> "$GITHUB_ENV"
