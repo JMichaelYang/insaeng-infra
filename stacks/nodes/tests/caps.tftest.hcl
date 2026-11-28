@@ -108,7 +108,7 @@ run "default_nodes" {
   }
 
   assert {
-    condition     = tailscale_tailnet_key.node["ash1"].description == "ash1 generation 3"
+    condition     = tailscale_tailnet_key.node["ash1"].description == "ash1 generation 4"
     error_message = "The ash1 key description should name the node and its generation."
   }
 }
