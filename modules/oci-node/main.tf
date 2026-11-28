@@ -55,6 +55,11 @@ resource "oci_core_instance" "this" {
   }
 
   launch_options {
+    boot_volume_type                    = "PARAVIRTUALIZED"
+    firmware                            = "UEFI_64"
+    network_type                        = "PARAVIRTUALIZED"
+    remote_data_volume_type             = "PARAVIRTUALIZED"
+    is_consistent_volume_naming_enabled = true
     is_pv_encryption_in_transit_enabled = true
   }
 
