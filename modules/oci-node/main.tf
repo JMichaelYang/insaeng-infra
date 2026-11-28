@@ -36,6 +36,7 @@ resource "oci_core_instance" "this" {
   preserve_boot_volume                = false
   is_pv_encryption_in_transit_enabled = true
   freeform_tags                       = var.freeform_tags
+  depends_on                          = [terraform_data.boot_volume_wait]
 
   shape_config {
     ocpus         = var.size.ocpus
