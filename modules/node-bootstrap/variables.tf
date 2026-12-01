@@ -28,3 +28,23 @@ variable "data_device" {
     error_message = "data_device must be a path under /dev/."
   }
 }
+
+variable "extra_parts" {
+  description = "Extra #cloud-config parts rendered after the base config. This module sets their merge type, so they can only add to the base config."
+  type = list(object({
+    filename = string
+    content  = string
+  }))
+  default  = []
+  nullable = false
+
+  validation {
+    condition     = length(distinct([for p in var.extra_parts : p.filename])) == length(var.extra_parts)
+    error_message = "extra_parts filenames must be unique."
+  }
+
+  validation {
+    condition     = !contains([for p in var.extra_parts : p.filename], "base.yaml")
+    error_message = "extra_parts must not use the filename base.yaml, which is reserved for the base config."
+  }
+}
