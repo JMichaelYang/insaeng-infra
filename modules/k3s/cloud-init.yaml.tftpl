@@ -1,0 +1,78 @@
+#cloud-config
+write_files:
+  - path: /usr/local/sbin/k3s-install
+    owner: root:root
+    permissions: "0755"
+    content: |
+      #!/bin/bash
+      set -u
+      url='${url}'
+      sha256='${sha256}'
+      tmp=$(mktemp)
+      trap 'rm -f "$tmp"' EXIT
+      delay=5
+      until curl -fsSL -o "$tmp" "$url" && echo "$sha256  $tmp" | sha256sum -c -; do
+        echo "k3s download or checksum failed; retrying in $${delay}s"
+        sleep "$delay"
+        delay=$((delay * 2))
+        if [ "$delay" -gt 300 ]; then
+          delay=300
+        fi
+      done
+      install -m 0755 "$tmp" /usr/local/bin/k3s
+      ln -sf k3s /usr/local/bin/kubectl
+      ln -sf k3s /usr/local/bin/crictl
+      echo "installed k3s ${version}"
+
+  - path: /etc/systemd/system/k3s-install.service
+    owner: root:root
+    permissions: "0644"
+    content: |
+      [Unit]
+      Description=Install the pinned k3s release
+      Wants=network-online.target
+      After=network-online.target
+      ConditionPathExists=!/usr/local/bin/k3s
+
+      [Service]
+      Type=oneshot
+      RemainAfterExit=yes
+      ExecStart=/usr/local/sbin/k3s-install
+      TimeoutStartSec=infinity
+
+      [Install]
+      WantedBy=multi-user.target
+
+  - path: /etc/systemd/system/k3s.service
+    owner: root:root
+    permissions: "0644"
+    content: |
+      [Unit]
+      Description=Lightweight Kubernetes
+      Documentation=https://k3s.io
+      Wants=k3s-install.service network-online.target
+      After=k3s-install.service network-online.target
+
+      [Service]
+      Type=notify
+      KillMode=process
+      Delegate=yes
+      User=root
+      LimitNOFILE=1048576
+      LimitNPROC=infinity
+      LimitCORE=infinity
+      TasksMax=infinity
+      TimeoutStartSec=0
+      Restart=always
+      RestartSec=5s
+      ExecStartPre=-/sbin/modprobe br_netfilter
+      ExecStartPre=-/sbin/modprobe overlay
+      ExecStart=/usr/local/bin/k3s server
+
+      [Install]
+      WantedBy=multi-user.target
+
+runcmd:
+  - [systemctl, daemon-reload]
+  - [systemctl, enable, k3s-install.service, k3s.service]
+  - [systemctl, start, --no-block, k3s-install.service, k3s.service]
