@@ -26,4 +26,5 @@ module "k3s" {
   tailnet_domain = var.tailnet_domain
   k3s_version    = local.k3s_version
   sha256         = local.k3s_sha256
+  disable        = var.nodes[each.key].k3s_disable
 }
