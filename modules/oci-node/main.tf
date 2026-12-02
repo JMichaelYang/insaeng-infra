@@ -73,6 +73,11 @@ resource "oci_core_instance" "this" {
       condition     = lookup(self.metadata, "ts_auth_key_invalid", "false") != "true"
       error_message = "${var.name} would launch with a Tailscale auth key that is already used, expired or revoked, so it would never join the tailnet. Bump nodes[\"${var.name}\"].generation to mint a fresh key and replace the instance."
     }
+
+    postcondition {
+      condition     = lookup(self.metadata, "user_data", "") == module.bootstrap.user_data_base64
+      error_message = "The boot config for ${var.name} changed, but metadata changes are ignored on a running instance, so it would never apply. Bump nodes[\"${var.name}\"].generation to replace the instance with the new boot config."
+    }
   }
 }
 
