@@ -24,6 +24,35 @@ write_files:
       ln -sf k3s /usr/local/bin/crictl
       echo "installed k3s ${version}"
 
+  - path: /usr/local/sbin/k3s-prestart
+    owner: root:root
+    permissions: "0755"
+    content: |
+      #!/bin/bash
+      set -eu
+
+      if ! mountpoint -q /data; then
+        echo "/data is not mounted; not starting k3s"
+        exit 1
+      fi
+
+      timeout=120
+      waited=0
+      until ip -4 -o addr show dev tailscale0 2>/dev/null | grep -q ' inet '; do
+        if [ "$waited" -ge "$timeout" ]; then
+          echo "tailscale0 has no IPv4 address after $${timeout}s; not starting k3s"
+          exit 1
+        fi
+        sleep 2
+        waited=$((waited + 2))
+      done
+
+      mkdir -p /data/k3s/node /etc/rancher
+      if [ ! -L /etc/rancher/node ]; then
+        rm -rf /etc/rancher/node
+        ln -s /data/k3s/node /etc/rancher/node
+      fi
+
   - path: /etc/systemd/system/k3s-install.service
     owner: root:root
     permissions: "0644"
@@ -51,7 +80,7 @@ write_files:
       Description=Lightweight Kubernetes
       Documentation=https://k3s.io
       Wants=k3s-install.service network-online.target
-      After=k3s-install.service network-online.target
+      After=k3s-install.service network-online.target tailscale-join.service data.mount
 
       [Service]
       Type=notify
@@ -65,6 +94,7 @@ write_files:
       TimeoutStartSec=0
       Restart=always
       RestartSec=5s
+      ExecStartPre=/usr/local/sbin/k3s-prestart
       ExecStartPre=-/sbin/modprobe br_netfilter
       ExecStartPre=-/sbin/modprobe overlay
       ExecStart=/usr/local/bin/k3s server
