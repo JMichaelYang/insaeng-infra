@@ -65,13 +65,14 @@ variable "volumes" {
 }
 
 variable "nodes" {
-  description = "A1 nodes keyed by name, each with its OCPUs, memory in GB, boot volume size in GB, the key of its data volume and a generation counter."
+  description = "A1 nodes keyed by name, each with its OCPUs, memory in GB, boot volume size in GB, the key of its data volume, a generation counter and whether it runs k3s."
   type = map(object({
     ocpus      = number
     memory_gb  = number
     boot_gb    = number
     volume     = string
     generation = number
+    k3s        = optional(bool, false)
   }))
   default = {
     ash1 = {
@@ -96,5 +97,15 @@ variable "nodes" {
   validation {
     condition     = alltrue([for n in values(var.nodes) : n.boot_gb >= 50 && floor(n.boot_gb) == n.boot_gb])
     error_message = "Every node's boot_gb must be a whole number of at least 50, OCI's minimum boot volume size, got ${jsonencode({ for k, n in var.nodes : k => n.boot_gb })}."
+  }
+}
+
+variable "tailnet_domain" {
+  description = "The tailnet's MagicDNS domain, such as example.ts.net."
+  type        = string
+
+  validation {
+    condition     = can(regex("^[a-z0-9-]+\\.ts\\.net$", var.tailnet_domain))
+    error_message = "tailnet_domain must look like <tailnet>.ts.net."
   }
 }

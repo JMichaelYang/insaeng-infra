@@ -15,4 +15,15 @@ module "node" {
   volume_id           = oci_core_volume.data[each.value.volume].id
   generation          = each.value.generation
   freeform_tags       = local.freeform_tags
+  extra_parts         = [for k, m in module.k3s : m.part if k == each.key]
+}
+
+module "k3s" {
+  source   = "../../modules/k3s"
+  for_each = { for k, n in var.nodes : k => n if n.k3s }
+
+  name           = each.key
+  tailnet_domain = var.tailnet_domain
+  k3s_version    = local.k3s_version
+  sha256         = local.k3s_sha256
 }
