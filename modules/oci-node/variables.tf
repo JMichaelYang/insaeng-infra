@@ -78,3 +78,13 @@ variable "freeform_tags" {
   type        = map(string)
   default     = {}
 }
+
+variable "extra_parts" {
+  description = "Extra #cloud-config parts passed to node-bootstrap, which sets their merge type so they can only add to the base config."
+  type = list(object({
+    filename = string
+    content  = string
+  }))
+  default  = []
+  nullable = false
+}
