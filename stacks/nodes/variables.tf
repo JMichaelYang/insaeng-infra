@@ -67,12 +67,13 @@ variable "volumes" {
 variable "nodes" {
   description = "A1 nodes keyed by name, each with its OCPUs, memory in GB, boot volume size in GB, the key of its data volume, a generation counter and whether it runs k3s."
   type = map(object({
-    ocpus      = number
-    memory_gb  = number
-    boot_gb    = number
-    volume     = string
-    generation = number
-    k3s        = optional(bool, false)
+    ocpus       = number
+    memory_gb   = number
+    boot_gb     = number
+    volume      = string
+    generation  = number
+    k3s         = optional(bool, false)
+    k3s_disable = optional(list(string), [])
   }))
   default = {
     ash1 = {
