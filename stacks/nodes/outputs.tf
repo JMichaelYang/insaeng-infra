@@ -4,6 +4,6 @@ output "volume_ids" {
 }
 
 output "nodes" {
-  description = "Tailnet hostname and instance OCID of each node, keyed by node name."
-  value       = { for k, m in module.node : k => { hostname = m.hostname, id = m.id } }
+  description = "Tailnet hostname, instance OCID and current ephemeral public IPv4 address of each node, keyed by node name."
+  value       = { for k, m in module.node : k => { hostname = m.hostname, id = m.id, public_ip = m.public_ip } }
 }
