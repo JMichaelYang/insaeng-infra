@@ -1,0 +1,72 @@
+#cloud-config
+write_files:
+  - path: /usr/local/sbin/flux-bootstrap
+    owner: root:root
+    permissions: "0755"
+    content: |
+      #!/bin/bash
+      set -u
+      export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+      url='${url}'
+      sha256='${sha256}'
+      instance=/etc/flux-bootstrap/flux-instance.yaml
+      tmp=$(mktemp)
+      trap 'rm -f "$tmp"' EXIT
+
+      bootstrap() {
+        k3s kubectl get --raw /readyz >/dev/null || return 1
+
+        crd=$(k3s kubectl get crd fluxinstances.fluxcd.controlplane.io --ignore-not-found -o name) || return 1
+        if [ -n "$crd" ]; then
+          found=$(k3s kubectl -n flux-system get fluxinstance flux --ignore-not-found -o name) || return 1
+          if [ -n "$found" ]; then
+            echo "FluxInstance flux-system/flux exists; leaving Flux to the platform"
+            return 0
+          fi
+        fi
+
+        curl -fsSL -o "$tmp" "$url" || return 1
+        echo "$sha256  $tmp" | sha256sum -c - || return 1
+        k3s kubectl apply --server-side -f "$tmp" || return 1
+        k3s kubectl wait --for condition=established --timeout=120s crd/fluxinstances.fluxcd.controlplane.io || return 1
+        k3s kubectl apply --server-side -f "$instance" || return 1
+        echo "installed flux-operator ${version} and FluxInstance flux-system/flux"
+      }
+
+      delay=5
+      until bootstrap; do
+        echo "flux bootstrap step failed; retrying in $${delay}s"
+        sleep "$delay"
+        delay=$((delay * 2))
+        if [ "$delay" -gt 300 ]; then
+          delay=300
+        fi
+      done
+
+  - path: /etc/flux-bootstrap/flux-instance.yaml
+    owner: root:root
+    permissions: "0644"
+    content: ${jsonencode(instance)}
+
+  - path: /etc/systemd/system/flux-bootstrap.service
+    owner: root:root
+    permissions: "0644"
+    content: |
+      [Unit]
+      Description=Install the Flux Operator and FluxInstance if the cluster has none
+      Wants=k3s.service
+      After=k3s.service
+
+      [Service]
+      Type=oneshot
+      RemainAfterExit=yes
+      ExecStart=/usr/local/sbin/flux-bootstrap
+      TimeoutStartSec=infinity
+
+      [Install]
+      WantedBy=multi-user.target
+
+runcmd:
+  - [systemctl, daemon-reload]
+  - [systemctl, enable, flux-bootstrap.service]
+  - [systemctl, start, --no-block, flux-bootstrap.service]
