@@ -46,12 +46,14 @@ jobs:
           TS_ROLE: plan
           TS_PLAN_CLIENT_ID: ${{ vars.TS_PLAN_CLIENT_ID }}
           TS_PLAN_AUDIENCE: ${{ vars.TS_PLAN_AUDIENCE }}
+          PORKBUN_API_KEY: ${{ secrets.PORKBUN_API_KEY }}
+          PORKBUN_SECRET_KEY: ${{ secrets.PORKBUN_SECRET_API_KEY }}
           PLAN_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
           PLAN_REPORT: ${{ runner.temp }}/plan-report.md
         run: |
           set -euo pipefail
           status=0
-          scripts/plan-stacks.sh "$PLAN_REPORT" network tailnet nodes || status=$?
+          scripts/plan-stacks.sh "$PLAN_REPORT" network tailnet nodes dns || status=$?
           if [[ -f "$PLAN_REPORT" ]]; then
             cat "$PLAN_REPORT" >> "$GITHUB_STEP_SUMMARY"
           fi

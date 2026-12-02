@@ -12,3 +12,4 @@ In apply order:
 4. [network](stacks/network) (CI)
 5. [tailnet](stacks/tailnet) (CI)
 6. [nodes](stacks/nodes) (CI)
+7. [dns](stacks/dns) (CI)
