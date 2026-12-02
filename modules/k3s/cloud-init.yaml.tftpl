@@ -53,6 +53,22 @@ write_files:
         ln -s /data/k3s/node /etc/rancher/node
       fi
 
+      ip=$(ip -4 -o addr show dev tailscale0 | awk '{print $4}' | cut -d/ -f1 | head -n1)
+      if [ -z "$ip" ]; then
+        echo "tailscale0 has no IPv4 address; not starting k3s"
+        exit 1
+      fi
+      umask 077
+      mkdir -p /etc/rancher/k3s/config.yaml.d
+      tmp=$(mktemp /etc/rancher/k3s/config.yaml.d/.10-node-ip.XXXXXX)
+      printf 'node-ip: %s\n' "$ip" > "$tmp"
+      mv -f "$tmp" /etc/rancher/k3s/config.yaml.d/10-node-ip.yaml
+
+  - path: /etc/rancher/k3s/config.yaml
+    owner: root:root
+    permissions: "0600"
+    content: ${jsonencode(config)}
+
   - path: /etc/systemd/system/k3s-install.service
     owner: root:root
     permissions: "0644"
