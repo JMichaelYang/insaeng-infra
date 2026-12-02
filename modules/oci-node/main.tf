@@ -9,7 +9,7 @@ module "bootstrap" {
   name        = var.name
   ts_auth_key = var.ts_auth_key
   data_device = local.data_device
-  extra_parts = var.extra_parts
+  extra_parts = concat([{ filename = "oci-host.yaml", content = file("${path.module}/oci-host.yaml") }], var.extra_parts)
 }
 
 data "oci_core_volume" "data" {
