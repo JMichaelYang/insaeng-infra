@@ -26,3 +26,15 @@ resource "github_actions_secret" "oci_oidc_client" {
   secret_name     = "OCI_OIDC_CLIENT"
   plaintext_value = "${local.oci_state.ci_client_id}:${local.oci_state.ci_client_secret}"
 }
+
+resource "github_actions_secret" "porkbun_api_key" {
+  repository      = local.repository
+  secret_name     = "PORKBUN_API_KEY"
+  plaintext_value = var.porkbun_api_key
+}
+
+resource "github_actions_secret" "porkbun_secret_api_key" {
+  repository      = local.repository
+  secret_name     = "PORKBUN_SECRET_API_KEY"
+  plaintext_value = var.porkbun_secret_api_key
+}

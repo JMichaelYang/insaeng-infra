@@ -30,6 +30,20 @@ variable "oci_profile" {
   default     = "insaeng"
 }
 
+variable "porkbun_api_key" {
+  description = "Porkbun API key that CI uses to manage DNS records, supplied from the password manager."
+  type        = string
+  sensitive   = true
+  nullable    = false
+}
+
+variable "porkbun_secret_api_key" {
+  description = "Porkbun secret API key paired with porkbun_api_key, supplied from the password manager."
+  type        = string
+  sensitive   = true
+  nullable    = false
+}
+
 data "terraform_remote_state" "foundation_oci" {
   backend = "oci"
 
