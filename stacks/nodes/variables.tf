@@ -80,7 +80,8 @@ variable "nodes" {
       memory_gb  = 24
       boot_gb    = 50
       volume     = "ash1-data"
-      generation = 7
+      generation = 8
+      k3s        = true
     }
   }
 
