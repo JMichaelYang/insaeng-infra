@@ -1,0 +1,17 @@
+#cloud-config
+write_files:
+  - path: /usr/local/sbin/drop-oci-reject
+    owner: root:root
+    permissions: "0755"
+    content: |
+      #!/bin/bash
+      set -eu
+      for chain in INPUT FORWARD; do
+        while iptables -D "$chain" -j REJECT --reject-with icmp-host-prohibited 2>/dev/null; do :; done
+      done
+      if [ -f /etc/iptables/rules.v4 ]; then
+        sed -i '/-j REJECT --reject-with icmp-host-prohibited/d' /etc/iptables/rules.v4
+      fi
+
+runcmd:
+  - [/usr/local/sbin/drop-oci-reject]
