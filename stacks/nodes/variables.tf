@@ -74,6 +74,11 @@ variable "nodes" {
     generation  = number
     k3s         = optional(bool, false)
     k3s_disable = optional(list(string), [])
+    flux = optional(object({
+      url  = string
+      ref  = optional(string, "main")
+      path = string
+    }))
   }))
   default = {
     ash1 = {
@@ -99,6 +104,11 @@ variable "nodes" {
   validation {
     condition     = alltrue([for n in values(var.nodes) : n.boot_gb >= 50 && floor(n.boot_gb) == n.boot_gb])
     error_message = "Every node's boot_gb must be a whole number of at least 50, OCI's minimum boot volume size, got ${jsonencode({ for k, n in var.nodes : k => n.boot_gb })}."
+  }
+
+  validation {
+    condition     = alltrue([for n in values(var.nodes) : n.flux == null || n.k3s])
+    error_message = "A node that sets flux must also set k3s = true, but these nodes do not: ${jsonencode([for k, n in var.nodes : k if n.flux != null && !n.k3s])}."
   }
 }
 
