@@ -18,6 +18,17 @@ variable "cidr_block" {
   }
 }
 
+variable "ingress_tcp_ports" {
+  description = "TCP ports the subnet accepts from any IPv4 address."
+  type        = list(number)
+  default     = []
+
+  validation {
+    condition     = alltrue([for port in var.ingress_tcp_ports : port == floor(port) && port >= 1 && port <= 65535])
+    error_message = "ingress_tcp_ports must hold whole numbers from 1 to 65535."
+  }
+}
+
 variable "freeform_tags" {
   description = "Freeform tags applied to every resource."
   type        = map(string)

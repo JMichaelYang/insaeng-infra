@@ -5,6 +5,8 @@ module "network" {
   name           = "insaeng"
   cidr_block     = "10.0.0.0/16"
 
+  ingress_tcp_ports = [80, 443]
+
   freeform_tags = {
     project    = "insaeng"
     stack      = "network"
