@@ -1,6 +1,6 @@
 locals {
   github_issuer  = "https://token.actions.githubusercontent.com"
-  github_subject = "repo:JMichaelYang@5275392/insaeng-infra@1475167325"
+  github_subject = "repo:my-insaeng@364832662/insaeng-infra@1475167325"
 }
 
 resource "tailscale_federated_identity" "plan" {
