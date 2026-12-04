@@ -12,7 +12,7 @@ locals {
   ])
 
   ci_apply_conditions = concat(local.ci_shared_conditions, [
-    "request.principal.name = 'repo:JMichaelYang@5275392/insaeng-infra@1475167325:environment:production'",
+    "request.principal.ext_repository_id = '1475167325'",
     "request.principal.ext_environment = 'production'",
     "request.principal.ext_ref = 'refs/heads/main'",
   ])
