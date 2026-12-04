@@ -86,11 +86,11 @@ variable "nodes" {
       memory_gb   = 24
       boot_gb     = 50
       volume      = "ash1-data"
-      generation  = 10
+      generation  = 11
       k3s         = true
       k3s_disable = ["traefik"]
       flux = {
-        url  = "https://github.com/JMichaelYang/insaeng-platform"
+        url  = "https://github.com/my-insaeng/insaeng-platform"
         path = "clusters/ash1"
       }
     }
