@@ -8,5 +8,5 @@ terraform {
 }
 
 provider "github" {
-  owner = "JMichaelYang"
+  owner = "my-insaeng"
 }
