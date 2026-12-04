@@ -36,6 +36,22 @@ resource "oci_core_default_security_list" "this" {
     protocol         = "all"
     stateless        = false
   }
+
+  dynamic "ingress_security_rules" {
+    for_each = var.ingress_tcp_ports
+
+    content {
+      protocol    = "6"
+      source      = "0.0.0.0/0"
+      source_type = "CIDR_BLOCK"
+      stateless   = false
+
+      tcp_options {
+        min = ingress_security_rules.value
+        max = ingress_security_rules.value
+      }
+    }
+  }
 }
 
 resource "oci_core_subnet" "this" {
